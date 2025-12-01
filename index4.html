@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Organ Bank Matching System - Enhanced with Rh Factor & Organ Dimensions</title>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+    background: #f9f9f9;
+  }
+  h1, h2 {
+    text-align: center;
+    color: #333;
+  }
+  form {
+    background: white;
+    padding: 20px;
+    margin-bottom: 25px;
+    border-radius: 8px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+  }
+  label {
+    display: block;
+    margin-top: 12px;
+    font-weight: bold;
+  }
+  input, select {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+    box-sizing: border-box;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+  }
+  button {
+    margin-top: 18px;
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+    color: white;
+    background-color: #007bff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button:hover {
+    background-color: #0056b3;
+  }
+  #organList, #matchResult, #waitingList {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    min-height: 80px;
+    margin-bottom: 18px;
+  }
+  .organ-entry {
+    border-bottom: 1px solid #ddd;
+    padding: 8px 0;
+  }
+  /* Urgency color coding */
+  .urgency-critical {
+    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+    color: white;
+    padding: 8px;
+    border-radius: 5px;
+    font-weight: bold;
+  }
+  .urgency-high {
+    background: linear-gradient(135deg, #ffa500 0%, #ff8c00 100%);
+    color: white;
+    padding: 8px;
+    border-radius: 5px;
+    font-weight: bold;
+  }
+  .urgency-moderate {
+    background: linear-gradient(135deg, #ffd93d 0%, #ffc107 100%);
+    color: #333;
+    padding: 8px;
+    border-radius: 5px;
+    font-weight: bold;
+  }
+  .urgency-stable {
+    background: linear-gradient(135deg, #6bcf7f 0%, #51c76f 100%);
+    color: white;
+    padding: 8px;
+    border-radius: 5px;
+    font-weight: bold;
+  }
+  .info-box {
+    background: #e3f2fd;
+    border-left: 4px solid #2196F3;
+    padding: 15px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+  .info-box h3 {
+    margin-top: 0;
+    color: #1976D2;
+  }
+  .info-box table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    background: white;
+  }
+  .info-box table th, .info-box table td {
+    padding: 8px;
+    text-align: left;
+    border: 1px solid #ddd;
+  }
+  .info-box table th {
+    background: #1976D2;
+    color: white;
+    font-weight: bold;
+  }
+  /* Clickable patient ID styling */
+  .patient-id-link {
+    color: #007bff;
+    cursor: pointer;
+    text-decoration: underline;
+    font-weight: bold;
+  }
+  .patient-id-link:hover {
+    color: #0056b3;
+    background-color: #e3f2fd;
+  }
+  /* Highlight selected row */
+  .selected-row {
+    background-color: #fff3cd !important;
+    border-left: 4px solid #ffc107;
+  }
+  .size-match-good {
+    color: #28a745;
+    font-weight: bold;
+  }
+  .size-match-acceptable {
+    color: #ffc107;
+    font-weight: bold;
+  }
+  .size-match-poor {
+    color: #dc3545;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<h1>🏥 Organ Bank Matching System</h1>
+<p style="text-align: center; color: #666;">Enhanced with Rh Factor & Organ Dimension Matching</p>
+
+<!-- Medical Reference Information -->
+<div class="info-box">
+  <h3>📋 Blood Compatibility Reference (ABO + Rh Factor)</h3>
+  <p><strong>Donor → Recipient Compatibility:</strong></p>
+  <ul style="column-count: 2;">
+    <li><strong>O-</strong> → O-, O+, A-, A+, B-, B+, AB-, AB+ (Universal Donor)</li>
+    <li><strong>O+</strong> → O+, A+, B+, AB+</li>
+    <li><strong>A-</strong> → A-, A+, AB-, AB+</li>
+    <li><strong>A+</strong> → A+, AB+</li>
+    <li><strong>B-</strong> → B-, B+, AB-, AB+</li>
+    <li><strong>B+</strong> → B+, AB+</li>
+    <li><strong>AB-</strong> → AB-, AB+</li>
+    <li><strong>AB+</strong> → AB+ only (Universal Recipient)</li>
+  </ul>
+</div>
+
+<div class="info-box">
+  <h3>📏 Average Human Organ Dimensions & Weights</h3>
+  <p><strong>Medical Reference for Size Matching:</strong></p>
+  <table>
+    <thead>
+      <tr>
+        <th>Organ</th>
+        <th>Average Weight</th>
+        <th>Average Dimensions (L × W × H)</th>
+        <th>Acceptable Range</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Kidney</strong></td>
+        <td>120-170 grams</td>
+        <td>10-13 cm × 5-7 cm × 3-5 cm</td>
+        <td>±20% of patient need</td>
+      </tr>
+      <tr>
+        <td><strong>Liver</strong></td>
+        <td>1200-1500 grams</td>
+        <td>26-28 cm × 15-18 cm × 8-10 cm</td>
+        <td>±15% of patient need</td>
+      </tr>
+      <tr>
+        <td><strong>Heart</strong></td>
+        <td>250-350 grams</td>
+        <td>12-14 cm × 8-10 cm × 6-8 cm</td>
+        <td>±10% of patient need</td>
+      </tr>
+      <tr>
+        <td><strong>Lung (single)</strong></td>
+        <td>400-600 grams</td>
+        <td>25-30 cm × 10-15 cm × 5-8 cm</td>
+        <td>±15% of patient need</td>
+      </tr>
+      <tr>
+        <td><strong>Cornea</strong></td>
+        <td>0.5-0.7 grams</td>
+        <td>11-12 mm diameter × 0.5-0.6 mm thick</td>
+        <td>±5% of patient need</td>
+      </tr>
+    </tbody>
+  </table>
+  <p style="margin-top: 10px; font-size: 0.9em; color: #666;">
+    <strong>Note:</strong> Size matching is critical for transplant success. Organs too large may not fit in the recipient's body cavity, 
+    while organs too small may be insufficient. The system uses ±10% tolerance for optimal matching.
+  </p>
+</div>
+
+<form id="organCountForm">
+  <h2>Set Organ Bank Capacity</h2>
+  <label for="totalOrgans">Number of organs in the bank:</label>
+  <input type="number" id="totalOrgans" min="1" required />
+  <button type="submit">Set Capacity</button>
+</form>
+<div id="organsCountDisplay"></div>
+
+<form id="organForm" style="display:none;">
+  <h2>Add Organ to Bank</h2>
+  <label for="organId">Organ ID</label>
+  <input id="organId" type="text" required />
+
+  <label for="organType">Organ Type</label>
+  <select id="organType" required onchange="updateOrganSizeHints()">
+    <option value="">-- Select Organ Type --</option>
+    <option value="CORNEA_LEFT">Cornea (Left)</option>
+    <option value="CORNEA_RIGHT">Cornea (Right)</option>
+    <option value="KIDNEY">Kidney</option>
+    <option value="HEART">Heart (Fresh condition)</option>
+    <option value="LUNG">Lung</option>
+    <option value="LIVER">Liver</option>
+  </select>
+
+  <label for="bloodType">Blood Type (ABO)</label>
+  <select id="bloodType" required>
+    <option value="O">O</option>
+    <option value="A">A</option>
+    <option value="B">B</option>
+    <option value="AB">AB</option>
+  </select>
+
+  <label for="rhFactor">Rh Factor</label>
+  <select id="rhFactor" required>
+    <option value="+">Positive (+)</option>
+    <option value="-">Negative (-)</option>
+  </select>
+
+  <label for="quality">Quality (1-10)</label>
+  <input id="quality" type="number" min="1" max="10" required />
+
+  <label for="size">Weight (grams) <span id="organSizeHint" style="color: #666; font-size: 0.9em;"></span></label>
+  <input id="size" type="number" min="0" step="0.01" required />
+
+  <label for="organLength">Length (cm)</label>
+  <input id="organLength" type="number" min="0" step="0.1" required />
+
+  <label for="organWidth">Width (cm)</label>
+  <input id="organWidth" type="number" min="0" step="0.1" required />
+
+  <label for="organHeight">Height/Thickness (cm)</label>
+  <input id="organHeight" type="number" min="0" step="0.1" required />
+
+  <label for="isRural">Is Rural Location?</label>
+  <select id="isRural" required>
+    <option value="0">No</option>
+    <option value="1">Yes</option>
+  </select>
+
+  <p><em>Organ bank location fixed at Latitude 13, Longitude 15 (not editable).</em></p>
+  <button type="submit">Add Organ</button>
+</form>
+
+<h2>Stored Organs</h2>
+<div id="organList">No organs added yet.</div>
+
+<form id="patientForm">
+  <h2>Patient Information</h2>
+  <label for="patientId">Patient ID</label>
+  <input id="patientId" type="text" required />
+
+  <label for="patientBloodType">Blood Type (ABO)</label>
+  <select id="patientBloodType" required>
+    <option value="O">O</option>
+    <option value="A">A</option>
+    <option value="B">B</option>
+    <option value="AB">AB</option>
+  </select>
+
+  <label for="patientRhFactor">Rh Factor</label>
+  <select id="patientRhFactor" required>
+    <option value="+">Positive (+)</option>
+    <option value="-">Negative (-)</option>
+  </select>
+
+  <label for="patientOrganNeeded">Organ Needed</label>
+  <select id="patientOrganNeeded" required onchange="updatePatientSizeHints()">
+    <option value="">-- Select Organ Type --</option>
+    <option value="CORNEA_LEFT">Cornea (Left)</option>
+    <option value="CORNEA_RIGHT">Cornea (Right)</option>
+    <option value="KIDNEY">Kidney</option>
+    <option value="HEART">Heart</option>
+    <option value="LUNG">Lung</option>
+    <option value="LIVER">Liver</option>
+  </select>
+
+  <label for="neededSize">Required Weight (grams) <span id="patientSizeHint" style="color: #666; font-size: 0.9em;"></span></label>
+  <input id="neededSize" type="number" min="0" step="0.01" required />
+
+  <label for="neededLength">Required Length (cm)</label>
+  <input id="neededLength" type="number" min="0" step="0.1" required />
+
+  <label for="neededWidth">Required Width (cm)</label>
+  <input id="neededWidth" type="number" min="0" step="0.1" required />
+
+  <label for="neededHeight">Required Height/Thickness (cm)</label>
+  <input id="neededHeight" type="number" min="0" step="0.1" required />
+
+  <label for="urgency">Urgency (1-100)</label>
+  <input id="urgency" type="number" min="1" max="100" required />
+
+  <label for="waitDays">Wait Days</label>
+  <input id="waitDays" type="number" min="0" required />
+
+  <label for="patientIsRural">Is Rural?</label>
+  <select id="patientIsRural" required>
+    <option value="0">No</option>
+    <option value="1">Yes</option>
+  </select>
+
+  <label for="patientIsLowIncome">Is Low Income?</label>
+  <select id="patientIsLowIncome" required>
+    <option value="0">No</option>
+    <option value="1">Yes</option>
+  </select>
+
+  <label>Patient Location (Latitude)</label>
+  <input id="patientLatitude" type="number" step="0.0001" required />
+  <label>Patient Location (Longitude)</label>
+  <input id="patientLongitude" type="number" step="0.0001" required />
+
+  <button type="submit">Find Best Match</button>
+</form>
+
+<h2>Match Result</h2>
+<div id="matchResult">No match searched yet.</div>
+
+<!-- PDF Export Button -->
+<button id="exportPDF" style="margin: 10px 0 20px 0; background-color: #dc3545; display:none;">Download Match Report (PDF)</button>
+
+<!-- Compatibility Chart -->
+<h2>Compatibility Analysis</h2>
+<div style="max-width: 500px; margin: 20px auto;">
+  <canvas id="compatibilityChart"></canvas>
+</div>
+
+<!-- Waiting List Dashboard -->
+<h2>Current Waiting List</h2>
+<p style="text-align: center; color: #666; font-style: italic;">💡 Click on any Patient ID to view their match details</p>
+<div id="waitingListStats" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px;"></div>
+<input type="text" id="searchPatients" placeholder="Search patients..." style="margin-bottom: 10px;" />
+<div id="waitingList" style="background: white; padding: 15px; border-radius: 8px; box-shadow: 0 3px 6px rgba(0,0,0,0.1);"></div>
+
+<script>
+  let organBank = [];
+  let totalOrgans = 0;
+  let waitingPatients = [];
+  let patientMatches = {};
+
+  // Organ size reference data
+  const organSizeReference = {
+    'KIDNEY': { weight: [120, 170], length: [10, 13], width: [5, 7], height: [3, 5] },
+    'LIVER': { weight: [1200, 1500], length: [26, 28], width: [15, 18], height: [8, 10] },
+    'HEART': { weight: [250, 350], length: [12, 14], width: [8, 10], height: [6, 8] },
+    'LUNG': { weight: [400, 600], length: [25, 30], width: [10, 15], height: [5, 8] },
+    'CORNEA_LEFT': { weight: [0.5, 0.7], length: [1.1, 1.2], width: [1.1, 1.2], height: [0.05, 0.06] },
+    'CORNEA_RIGHT': { weight: [0.5, 0.7], length: [1.1, 1.2], width: [1.1, 1.2], height: [0.05, 0.06] }
+  };
+
+  function updateOrganSizeHints() {
+    const organType = document.getElementById('organType').value;
+    const hint = document.getElementById('organSizeHint');
+    if (organType && organSizeReference[organType]) {
+      const ref = organSizeReference[organType];
+      hint.textContent = `(Normal: ${ref.weight[0]}-${ref.weight[1]}g)`;
+    } else {
+      hint.textContent = '';
+    }
+  }
+
+  function updatePatientSizeHints() {
+    const organType = document.getElementById('patientOrganNeeded').value;
+    const hint = document.getElementById('patientSizeHint');
+    if (organType && organSizeReference[organType]) {
+      const ref = organSizeReference[organType];
+      hint.textContent = `(Normal: ${ref.weight[0]}-${ref.weight[1]}g)`;
+    } else {
+      hint.textContent = '';
+    }
+  }
+
+  // Urgency helpers
+  function getUrgencyClass(urgency) {
+    if (urgency >= 80) return 'urgency-critical';
+    if (urgency >= 60) return 'urgency-high';
+    if (urgency >= 40) return 'urgency-moderate';
+    return 'urgency-stable';
+  }
+  function getUrgencyLabel(urgency) {
+    if (urgency >= 80) return 'CRITICAL';
+    if (urgency >= 60) return 'HIGH';
+    if (urgency >= 40) return 'MODERATE';
+    return 'STABLE';
+  }
+
+  // Enhanced size compatibility with dimensions
+  function sizeCompatible(organ, patient) {
+    // Weight check (±10% tolerance)
+    const weightDiff = Math.abs(organ.size - patient.neededSize) / patient.neededSize;
+    if (weightDiff > 0.10) return false;
+
+    // Dimension checks (±15% tolerance for length, width, height)
+    const lengthDiff = Math.abs(organ.length - patient.neededLength) / patient.neededLength;
+    const widthDiff = Math.abs(organ.width - patient.neededWidth) / patient.neededWidth;
+    const heightDiff = Math.abs(organ.height - patient.neededHeight) / patient.neededHeight;
+
+    return lengthDiff <= 0.15 && widthDiff <= 0.15 && heightDiff <= 0.15;
+  }
+
+  function calculateDimensionMatch(organ, patient) {
+    const weightMatch = 100 - Math.min((Math.abs(organ.size - patient.neededSize) / patient.neededSize) * 100, 100);
+    const lengthMatch = 100 - Math.min((Math.abs(organ.length - patient.neededLength) / patient.neededLength) * 100, 100);
+    const widthMatch = 100 - Math.min((Math.abs(organ.width - patient.neededWidth) / patient.neededWidth) * 100, 100);
+    const heightMatch = 100 - Math.min((Math.abs(organ.height - patient.neededHeight) / patient.neededHeight) * 100, 100);
+    
+    // Average of all dimension matches
+    return (weightMatch + lengthMatch + widthMatch + heightMatch) / 4;
+  }
+
+  function getSizeMatchQuality(matchPercent) {
+    if (matchPercent >= 95) return { label: '✓ Excellent Match', class: 'size-match-good' };
+    if (matchPercent >= 85) return { label: '⚠ Good Match', class: 'size-match-acceptable' };
+    if (matchPercent >= 75) return { label: '⚠ Acceptable', class: 'size-match-acceptable' };
+    return { label: '✗ Poor Match', class: 'size-match-poor' };
+  }
+
+  // ENHANCED Blood Compatibility with Rh Factor
+  function bloodCompatible(organABO, organRh, patientABO, patientRh) {
+    let aboCompatible = false;
+    if (organABO === 'O') {
+      aboCompatible = true;
+    } else if (organABO === 'A') {
+      aboCompatible = (patientABO === 'A' || patientABO === 'AB');
+    } else if (organABO === 'B') {
+      aboCompatible = (patientABO === 'B' || patientABO === 'AB');
+    } else if (organABO === 'AB') {
+      aboCompatible = (patientABO === 'AB');
+    }
+    
+    let rhCompatible = false;
+    if (organRh === '-') {
+      rhCompatible = true;
+    } else if (organRh === '+') {
+      rhCompatible = (patientRh === '+');
+    }
+    
+    return aboCompatible && rhCompatible;
+  }
+
+  function deg2rad(deg) {
+    return deg * (Math.PI / 180);
+  }
+  
+  function calculateDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = deg2rad(lat2 - lat1);
+    const dLon = deg2rad(lon2 - lon1);
+    const a = Math.sin(dLat/2)*Math.sin(dLat/2) +
+      Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
+      Math.sin(dLon/2)*Math.sin(dLon/2);
+    const c = 2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R*c;
+  }
+  
+  function calculateSuccessRate(patient, organ, distance) {
+    let baseSuccess = 85;
+    baseSuccess += (organ.quality - 5) * 2;
+    if (patient.urgency > 80) baseSuccess -= 5;
+    baseSuccess -= Math.min((distance / 100) * 2, 10);
+    if (patient.waitDays > 180) baseSuccess += 3;
+    
+    // Enhanced size match bonus
+    const dimensionMatch = calculateDimensionMatch(organ, patient);
+    if (dimensionMatch >= 95) baseSuccess += 5;
+    else if (dimensionMatch >= 85) baseSuccess += 3;
+    
+    if (organ.bloodType === patient.bloodType && organ.rhFactor === patient.rhFactor) {
+      baseSuccess += 3;
+    }
+    
+    return Math.max(Math.min(baseSuccess, 98), 65);
+  }
+
+  // Golden Section Search Implementation
+  function calculateScore(patient, organ, weights) {
+    const urgency = weights.weight_urgency * (patient.urgency / 10);
+    const wait = weights.weight_wait * Math.min(patient.waitDays / 30, 10);
+    const quality = weights.weight_quality * organ.quality;
+    const distance = weights.weight_distance * calculateDistance(patient.latitude, patient.longitude, organ.latitude, organ.longitude);
+    const fairness = weights.weight_fairness * Math.log(1 + patient.waitDays);
+    const rural = patient.isRural ? weights.weight_rural : 0;
+    const lowIncome = patient.isLowIncome ? weights.weight_low_income : 0;
+    
+    let bloodMatchBonus = 0;
+    if (organ.bloodType === patient.bloodType && organ.rhFactor === patient.rhFactor) {
+      bloodMatchBonus = 5;
+    }
+
+    // Add dimension match bonus
+    const dimensionMatch = calculateDimensionMatch(organ, patient);
+    const sizeBonus = (dimensionMatch / 100) * 3;
+    
+    return 10 + urgency + wait + quality + rural + lowIncome + fairness + bloodMatchBonus + sizeBonus - distance;
+  }
+  
+  function goldenSectionSearch(patient, organs, weights) {
+    let a = 0, b = organs.length - 1;
+    const gr = (Math.sqrt(5) + 1) / 2;
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+    while(b - a > 2) {
+      const x1 = Math.round(b - (b - a) / gr);
+      const x2 = Math.round(a + (b - a) / gr);
+      const score1 = calculateScore(patient, organs[x1], weights);
+      const score2 = calculateScore(patient, organs[x2], weights);
+      if(score1 > score2){
+        b = x2;
+      } else {
+        a = x1;
+      }
+    }
+    for(let i = a; i <= b; i++){
+      const score = calculateScore(patient, organs[i], weights);
+      if(score > bestScore){
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    return {bestIdx, bestScore};
+  }
+
+  // UI Handlers: Organ Bank
+  document.getElementById('organCountForm').addEventListener('submit', e => {
+    e.preventDefault();
+    totalOrgans = parseInt(document.getElementById('totalOrgans').value);
+    document.getElementById('organsCountDisplay').textContent = `Organ bank capacity set to ${totalOrgans}.`;
+    document.getElementById('organForm').style.display = 'block';
+  });
+
+  document.getElementById('organForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (organBank.length >= totalOrgans){
+      alert(`Capacity reached: ${totalOrgans} organs stored.`);
+      return;
+    }
+    const organ = {
+      organId: document.getElementById('organId').value.trim(),
+      organType: document.getElementById('organType').value,
+      bloodType: document.getElementById('bloodType').value,
+      rhFactor: document.getElementById('rhFactor').value,
+      quality: parseInt(document.getElementById('quality').value),
+      size: parseFloat(document.getElementById('size').value),
+      length: parseFloat(document.getElementById('organLength').value),
+      width: parseFloat(document.getElementById('organWidth').value),
+      height: parseFloat(document.getElementById('organHeight').value),
+      latitude: 13,
+      longitude: 15,
+      isRural: document.getElementById('isRural').value === '1'
+    };
+    organBank.push(organ);
+    updateOrganList();
+    e.target.reset();
+    document.getElementById('organSizeHint').textContent = '';
+  });
+
+  function updateOrganList(){
+    const container = document.getElementById('organList');
+    if(organBank.length === 0){
+      container.textContent = 'No organs added yet.';
+      return;
+    }
+    container.innerHTML = organBank.map((o,i) =>
+      `${i+1}. ${o.organId} - ${o.organType.replace(/_/g,' ')} | Blood: <strong>${o.bloodType}${o.rhFactor}</strong> | Quality: ${o.quality} | Weight: ${o.size}g | Dimensions: ${o.length}×${o.width}×${o.height}cm | Rural: ${o.isRural ? 'Yes' : 'No'}`
+    ).join('<br>');
+  }
+
+  // Function to display match result
+  function displayMatchResult(patient, best, dist, bestScore, successRate, exactMatch) {
+    const successColor = successRate > 85 ? '#28a745' : successRate > 75 ? '#ffc107' : '#dc3545';
+    const dimensionMatch = calculateDimensionMatch(best, patient);
+    const sizeQuality = getSizeMatchQuality(dimensionMatch);
+
+    document.getElementById('matchResult').innerHTML = `
+      <h3>✅ Match Details for Patient: ${patient.patientId}</h3>
+      <p><strong>Organ ID:</strong> ${best.organId}</p>
+      <p><strong>Organ Type:</strong> ${best.organType.replace(/_/g,' ')}</p>
+      <p><strong>Donor Blood Type:</strong> <span style="font-size:1.2em; color:#007bff; font-weight:bold;">${best.bloodType}${best.rhFactor}</span> 
+         ${exactMatch ? '<span style="color:#28a745;">✓ EXACT MATCH</span>' : '<span style="color:#ffc107;">⚠ Compatible</span>'}
+      </p>
+      <p><strong>Patient Blood Type:</strong> <span style="font-size:1.2em; color:#007bff; font-weight:bold;">${patient.bloodType}${patient.rhFactor}</span></p>
+      <p><strong>Quality:</strong> ${best.quality}/10</p>
+      
+      <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 4px solid #007bff;">
+        <h4 style="margin-top:0; color: #007bff;">📏 Organ Dimensions Analysis</h4>
+        <table style="width:100%; border-collapse: collapse;">
+          <tr style="border-bottom: 1px solid #ddd;">
+            <th style="padding: 8px; text-align: left;">Measurement</th>
+            <th style="padding: 8px; text-align: left;">Organ</th>
+            <th style="padding: 8px; text-align: left;">Patient Needs</th>
+            <th style="padding: 8px; text-align: left;">Match %</th>
+          </tr>
+          <tr style="border-bottom: 1px solid #ddd;">
+            <td style="padding: 8px;"><strong>Weight</strong></td>
+            <td style="padding: 8px;">${best.size.toFixed(1)}g</td>
+            <td style="padding: 8px;">${patient.neededSize.toFixed(1)}g</td>
+            <td style="padding: 8px;">${(100 - Math.min((Math.abs(best.size - patient.neededSize) / patient.neededSize) * 100, 100)).toFixed(1)}%</td>
+          </tr>
+          <tr style="border-bottom: 1px solid #ddd;">
+            <td style="padding: 8px;"><strong>Length</strong></td>
+            <td style="padding: 8px;">${best.length.toFixed(1)}cm</td>
+            <td style="padding: 8px;">${patient.neededLength.toFixed(1)}cm</td>
+            <td style="padding: 8px;">${(100 - Math.min((Math.abs(best.length - patient.neededLength) / patient.neededLength) * 100, 100)).toFixed(1)}%</td>
+          </tr>
+          <tr style="border-bottom: 1px solid #ddd;">
+            <td style="padding: 8px;"><strong>Width</strong></td>
+            <td style="padding: 8px;">${best.width.toFixed(1)}cm</td>
+            <td style="padding: 8px;">${patient.neededWidth.toFixed(1)}cm</td>
+            <td style="padding: 8px;">${(100 - Math.min((Math.abs(best.width - patient.neededWidth) / patient.neededWidth) * 100, 100)).toFixed(1)}%</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px;"><strong>Height</strong></td>
+            <td style="padding: 8px;">${best.height.toFixed(1)}cm</td>
+            <td style="padding: 8px;">${patient.neededHeight.toFixed(1)}cm</td>
+            <td style="padding: 8px;">${(100 - Math.min((Math.abs(best.height - patient.neededHeight) / patient.neededHeight) * 100, 100)).toFixed(1)}%</td>
+          </tr>
+        </table>
+        <p style="margin-top: 10px;"><strong>Overall Dimension Match:</strong> <span class="${sizeQuality.class}">${dimensionMatch.toFixed(1)}% ${sizeQuality.label}</span></p>
+      </div>
+
+      <p><strong>Donor Area:</strong> ${best.isRural ? 'Rural' : 'Urban'}</p>
+      <p><strong>Organ Location:</strong> (${best.latitude.toFixed(2)}, ${best.longitude.toFixed(2)})</p>
+      <p><strong>Distance to Patient:</strong> <span style="font-weight:bold; color:${dist<50?'#28a745':dist<200?'#ffc107':'#dc3545'}">${dist.toFixed(2)} km</span> ${dist<50?"(Excellent)":dist<200?"(Good)": "(Far)"}</p>
+      <p><strong>Urgency:</strong> <span class="${getUrgencyClass(patient.urgency)}">${getUrgencyLabel(patient.urgency)} (${patient.urgency}/100)</span></p>
+      <p style="font-size:1.5em; font-weight:bold; color:#007bff;">MATCH SCORE: ${bestScore.toFixed(2)}</p>
+      <div style="background: ${successColor}; color: white; padding: 15px; border-radius: 10px; margin-top: 20px; text-align: center;">
+        <h3 style="margin: 0;">PREDICTED SUCCESS RATE</h3>
+        <p style="font-size: 2.5em; font-weight: bold; margin: 10px 0;">${successRate.toFixed(1)}%</p>
+        <p style="margin:0;font-size:0.9em;">Based on blood compatibility (ABO+Rh), organ dimensions, quality, distance, and urgency</p>
+      </div>
+    `;
+    
+    document.getElementById('exportPDF').style.display = 'block';
+    createCompatibilityChart(patient, best, bestScore, exactMatch);
+    window.currentMatch = { patient, best, dist, bestScore, successRate, exactMatch };
+    
+    document.getElementById('matchResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // Patient Form Handler
+  document.getElementById('patientForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if(organBank.length === 0){
+      alert('No organs in bank.');
+      return;
+    }
+    const patient = {
+      patientId: document.getElementById('patientId').value.trim(),
+      bloodType: document.getElementById('patientBloodType').value,
+      rhFactor: document.getElementById('patientRhFactor').value,
+      organNeeded: document.getElementById('patientOrganNeeded').value,
+      neededSize: parseFloat(document.getElementById('neededSize').value),
+      neededLength: parseFloat(document.getElementById('neededLength').value),
+      neededWidth: parseFloat(document.getElementById('neededWidth').value),
+      neededHeight: parseFloat(document.getElementById('neededHeight').value),
+      urgency: parseInt(document.getElementById('urgency').value),
+      waitDays: parseInt(document.getElementById('waitDays').value),
+      isRural: document.getElementById('patientIsRural').value === '1',
+      isLowIncome: document.getElementById('patientIsLowIncome').value === '1',
+      latitude: parseFloat(document.getElementById('patientLatitude').value),
+      longitude: parseFloat(document.getElementById('patientLongitude').value)
+    };
+
+    // Match Process with Rh Factor and Dimensions
+    const validOrgans = organBank.filter(o => 
+      o.organType === patient.organNeeded &&
+      bloodCompatible(o.bloodType, o.rhFactor, patient.bloodType, patient.rhFactor) &&
+      sizeCompatible(o, patient)
+    );
+    
+    if(validOrgans.length === 0){
+      document.getElementById('matchResult').innerHTML = `
+        <p style="color: #dc3545; font-weight: bold;">❌ No compatible organ found for ${patient.patientId}.</p>
+        <p>Patient Blood Type: <strong>${patient.bloodType}${patient.rhFactor}</strong></p>
+        <p>Required Dimensions: ${patient.neededSize}g, ${patient.neededLength}×${patient.neededWidth}×${patient.neededHeight}cm</p>
+        <p>No organs in the bank match this blood type, organ type, and dimension requirements.</p>
+      `;
+      document.getElementById('exportPDF').style.display = 'none';
+      createCompatibilityChart(patient, {}, 0);
+      
+      patientMatches[patient.patientId] = {
+        patient: patient,
+        hasMatch: false
+      };
+    } else {
+      const weights = {
+        weight_quality: 1.0,
+        weight_urgency: 2.0,
+        weight_wait: 1.0,
+        weight_distance: 0.5,
+        weight_rural: 2.0,
+        weight_low_income: 2.0,
+        weight_fairness: 1.0
+      };
+      const {bestIdx, bestScore} = goldenSectionSearch(patient, validOrgans, weights);
+      const best = validOrgans[bestIdx];
+      const dist = calculateDistance(patient.latitude, patient.longitude, best.latitude, best.longitude);
+      const successRate = calculateSuccessRate(patient, best, dist);
+      const exactMatch = (best.bloodType === patient.bloodType && best.rhFactor === patient.rhFactor);
+
+      patientMatches[patient.patientId] = {
+        patient: patient,
+        best: best,
+        dist: dist,
+        bestScore: bestScore,
+        successRate: successRate,
+        exactMatch: exactMatch,
+        hasMatch: true
+      };
+
+      displayMatchResult(patient, best, dist, bestScore, successRate, exactMatch);
+    }
+
+    waitingPatients.push({...patient, timestamp: new Date().toISOString(), status: 'Waiting'});
+    updateWaitingList();
+  });
+
+  // Compatibility Radar Chart
+  function createCompatibilityChart(patient, organ, score, exactMatch) {
+    if (!organ.organId) {
+      if (window.myChart) window.myChart.destroy();
+      return;
+    }
+    const qualityScore = (organ.quality / 10) * 100;
+    const urgencyScore = (patient.urgency / 100) * 100;
+    const dimensionMatch = calculateDimensionMatch(organ, patient);
+    const distanceScore = Math.max(100 - (calculateDistance(patient.latitude, patient.longitude, organ.latitude, organ.longitude) / 5), 0);
+    const bloodCompatScore = exactMatch ? 100 : 85;
+    
+    const ctx = document.getElementById('compatibilityChart');
+    if (window.myChart) window.myChart.destroy();
+    window.myChart = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: ['Blood Match (ABO+Rh)', 'Organ Quality', 'Dimension Match', 'Urgency', 'Distance'],
+        datasets: [{
+          label: 'Compatibility Score',
+          data: [bloodCompatScore, qualityScore, dimensionMatch, urgencyScore, distanceScore],
+          backgroundColor: 'rgba(40, 167, 69, 0.2)',
+          borderColor: 'rgba(40, 167, 69, 1)',
+          borderWidth: 2,
+          pointBackgroundColor: 'rgba(40, 167, 69, 1)'
+        }]
+      },
+      options: {
+        scales: {
+          r: {beginAtZero:true,max:100,ticks:{stepSize:20}}
+        }
+      }
+    });
+  }
+
+  // PDF Export (truncated for brevity - similar structure with dimension data added)
+  document.getElementById('exportPDF').addEventListener('click', () => {
+    const { jsPDF } = window.jspdf;
+    const match = window.currentMatch;
+    if (!match || !match.best || !match.best.organId) {
+      alert('Please find a match first.');
+      return;
+    }
+    const doc = new jsPDF();
+    doc.setFontSize(20);
+    doc.setTextColor(0, 123, 255);
+    doc.text('ORGAN MATCH REPORT', 105, 20, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 105, 30, {align:'center'});
+    doc.line(20, 35, 190, 35);
+    doc.setFontSize(14);
+    doc.setTextColor(0, 123, 255);
+    doc.text('PATIENT INFORMATION', 20, 45);
+    doc.setFontSize(11);
+    doc.setTextColor(0, 0, 0);
+    let y = 55;
+    [ `Patient ID: ${match.patient.patientId}`,
+      `Blood Type: ${match.patient.bloodType}${match.patient.rhFactor}`,
+      `Organ Needed: ${match.patient.organNeeded}`,
+      `Required Dimensions: ${match.patient.neededSize}g, ${match.patient.neededLength}x${match.patient.neededWidth}x${match.patient.neededHeight}cm`,
+      `Urgency Level: ${match.patient.urgency}/100`,
+      `Wait Days: ${match.patient.waitDays}`
+    ].forEach(line => { doc.text(line, 25, y); y+=7; });
+    doc.setFontSize(14); doc.setTextColor(40,167,69); doc.text('BEST MATCHED ORGAN', 20, y+10);
+    doc.setFontSize(11); doc.setTextColor(0,0,0); y+=20;
+    const dimMatch = calculateDimensionMatch(match.best, match.patient);
+    [ `Organ ID: ${match.best.organId}`,
+      `Blood Type: ${match.best.bloodType}${match.best.rhFactor} ${match.exactMatch ? '(EXACT MATCH)' : '(Compatible)'}`,
+      `Quality: ${match.best.quality}/10`,
+      `Dimensions: ${match.best.size}g, ${match.best.length}x${match.best.width}x${match.best.height}cm`,
+      `Dimension Match: ${dimMatch.toFixed(1)}%`,
+      `Distance: ${match.dist.toFixed(2)} km`,
+      ``,
+      `OVERALL MATCH SCORE: ${match.bestScore.toFixed(2)}`,
+      `Predicted Success Rate: ${match.successRate.toFixed(1)}%`
+    ].forEach(line => {
+      if (line.includes('SCORE')||line.includes('Predicted')) { 
+        doc.setFontSize(14); doc.setTextColor(40,167,69); 
+      }
+      doc.text(line, 25, y);
+      y+=7;
+      if (line.includes('SCORE')||line.includes('Predicted')) { 
+        doc.setFontSize(11); doc.setTextColor(0,0,0); 
+      }
+    });
+    doc.setFontSize(8);
+    doc.setTextColor(128, 128, 128);
+    doc.text('Blood & dimension compatibility verified with medical standards.', 105, 270, {align:'center'});
+    doc.text('This is an automated match report. Please verify all details before proceeding.', 105, 280, {align:'center'});
+    doc.save(`Match_Report_${match.patient.patientId}_${Date.now()}.pdf`);
+  });
+
+  // WAITING LIST DASHBOARD
+  function updateWaitingList() {
+    const critical = waitingPatients.filter(p => p.urgency >= 80).length;
+    const avgWait = waitingPatients.reduce((sum, p) => sum + p.waitDays, 0)/Math.max(waitingPatients.length,1);
+    document.getElementById('waitingListStats').innerHTML = `
+      <div style="background: #007bff; color: white; padding: 15px; border-radius: 8px; text-align: center;">
+        <h3>${waitingPatients.length}</h3><p>Total Waiting</p>
+      </div>
+      <div style="background: #dc3545; color: white; padding: 15px; border-radius: 8px; text-align: center;">
+        <h3>${critical}</h3><p>Critical Cases</p>
+      </div>
+      <div style="background: #ffc107; color: #333; padding: 15px; border-radius: 8px; text-align: center;">
+        <h3>${avgWait.toFixed(0)} days</h3><p>Avg Wait Time</p>
+      </div>
+    `;
+    const searchTerm = document.getElementById('searchPatients').value.toLowerCase() || '';
+    const filtered = waitingPatients.filter(p => 
+      p.patientId.toLowerCase().includes(searchTerm) ||
+      p.organNeeded.toLowerCase().includes(searchTerm)
+    );
+    document.getElementById('waitingList').innerHTML = `
+      <table style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr style="background: #f0f0f0;">
+            <th style="padding:10px;text-align:left;">Patient ID</th>
+            <th style="padding:10px;text-align:left;">Organ Needed</th>
+            <th style="padding:10px;text-align:left;">Blood Type</th>
+            <th style="padding:10px;text-align:left;">Urgency</th>
+            <th style="padding:10px;text-align:left;">Wait Days</th>
+            <th style="padding:10px;text-align:left;">Match Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map((p, idx) => {
+            const matchInfo = patientMatches[p.patientId];
+            const hasMatch = matchInfo && matchInfo.hasMatch;
+            const matchStatus = hasMatch 
+              ? `<span style="color:#28a745; font-weight:bold;">✓ Match Found</span>` 
+              : `<span style="color:#dc3545; font-weight:bold;">✗ No Match</span>`;
+            
+            return `
+            <tr style="border-bottom:1px solid #ddd;" id="row-${idx}" class="${window.selectedPatientId === p.patientId ? 'selected-row' : ''}">
+              <td style="padding:10px;">
+                <span class="patient-id-link" onclick="viewPatientMatch('${p.patientId}', ${idx})">${p.patientId}</span>
+              </td>
+              <td style="padding:10px;">${p.organNeeded.replace(/_/g,' ')}</td>
+              <td style="padding:10px;"><strong>${p.bloodType}${p.rhFactor}</strong></td>
+              <td style="padding:10px;">
+                <span class="${getUrgencyClass(p.urgency)}" style="padding:5px 10px;border-radius:5px;font-size:0.85em;">
+                  ${getUrgencyLabel(p.urgency)}
+                </span>
+              </td>
+              <td style="padding:10px;">${p.waitDays}</td>
+              <td style="padding:10px;">${matchStatus}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  window.viewPatientMatch = function(patientId, rowIdx) {
+    const matchInfo = patientMatches[patientId];
+    
+    if (!matchInfo) {
+      alert('No match information available for this patient.');
+      return;
+    }
+
+    window.selectedPatientId = patientId;
+    updateWaitingList();
+
+    if (!matchInfo.hasMatch) {
+      document.getElementById('matchResult').innerHTML = `
+        <p style="color: #dc3545; font-weight: bold;">❌ No compatible organ found for ${patientId}.</p>
+        <p>Patient Blood Type: <strong>${matchInfo.patient.bloodType}${matchInfo.patient.rhFactor}</strong></p>
+        <p>Required Dimensions: ${matchInfo.patient.neededSize}g, ${matchInfo.patient.neededLength}×${matchInfo.patient.neededWidth}×${matchInfo.patient.neededHeight}cm</p>
+        <p>No organs in the bank match this blood type, organ type, and dimension requirements.</p>
+      `;
+      document.getElementById('exportPDF').style.display = 'none';
+      createCompatibilityChart(matchInfo.patient, {}, 0);
+    } else {
+      displayMatchResult(
+        matchInfo.patient,
+        matchInfo.best,
+        matchInfo.dist,
+        matchInfo.bestScore,
+        matchInfo.successRate,
+        matchInfo.exactMatch
+      );
+    }
+  };
+
+  document.getElementById('searchPatients').addEventListener('input', updateWaitingList);
+</script>
+</body>
+</html>
